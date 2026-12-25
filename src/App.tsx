@@ -1,3 +1,18 @@
+
+import { useState } from "react";
+import type { Equipment } from "./types";
+import { loadItems, saveItems } from "./data/store";
+import {
+  listAvailable,
+  borrowItem,
+  returnItem,
+  removeItem,
+  addItem,
+} from "./domain/borrowRules";
+import { EquipmentList } from "./components/EquipmentList";
+import { AddForm } from "./components/AddForm";
+import { useDocumentTitle } from "./hooks/useDocumentTitle";
+
 // App: component แม่ เก็บข้อมูลและส่งลงไปให้ลูก
 //
 // CP1 หน้าจอนิ่ง (ยังไม่มี state)
@@ -23,12 +38,81 @@
 //   3. หลังเรียนช่วง F: ย้าย useEffect จากข้อ 1 ไปไว้ที่ src/hooks/useDocumentTitle.ts
 
 // ผู้ยืมของแอปนี้ ลบ // ข้างหน้าเมื่อเริ่ม CP2
-// const USER_ID = "ก้อง";
+const USER_ID = "ก้อง";
 
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>(loadItems);
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(true);
+
+  const availableCount = listAvailable(items).length;
+
+  useDocumentTitle(`ว่าง ${availableCount} ชิ้น`);
+
+  function handleBorrow(id: number) {
+    try {
+      const nextItems = borrowItem(items, id, USER_ID);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+    }
+  }
+
+  function handleReturn(id: number) {
+    try {
+      const nextItems = returnItem(items, id);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+    }
+  }
+
+  function handleRemove(id: number) {
+    const nextItems = removeItem(items, id);
+    setItems(nextItems);
+    saveItems(nextItems);
+    setMessage("");
+  }
+
+  function handleAdd(name: string): boolean {
+    try {
+      const nextItems = addItem(items, name);
+      setItems(nextItems);
+      saveItems(nextItems);
+      setMessage("");
+      return true;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+      return false;
+    }
+  }
+
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+
+      <p>
+        มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
+      </p>
+
+      <EquipmentList
+        items={items}
+        onBorrow={handleBorrow}
+        onReturn={handleReturn}
+        onRemove={handleRemove}
+      />
+
+      {message && <p role="alert">{message}</p>}
+
+      <button onClick={() => setOpen(!open)}>
+        {open ? "ซ่อนฟอร์ม" : "เปิดฟอร์ม"}
+      </button>
+
+      {open && <AddForm onAdd={handleAdd} />}
     </main>
   );
 }
